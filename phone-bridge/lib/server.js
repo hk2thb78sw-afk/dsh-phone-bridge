@@ -9,7 +9,7 @@ import { qrSvg } from './qr.js';
 import { scanLan } from './scan.js';
 
 // 插件版本，跟 package.json 同步；用来核对「正在运行的到底是哪一版」。
-export const BRIDGE_VERSION = '0.4.7';
+export const BRIDGE_VERSION = '0.4.8';
 
 const HOP_BY_HOP = new Set([
   'connection',
@@ -196,6 +196,14 @@ export function createLanServer(options) {
       sendJson(res, 200, { ok: true, paired: Boolean(device) });
       return true;
     }
+    // 手机端在列表里删掉某台电脑时，顺带把这台设备从电脑上注销。
+    // 只按请求自带的 cookie 删掉「它自己」，不能删别人的。
+    if (pathname === '/__phone/forget' && req.method === 'POST') {
+      const device = pairing.deviceFrom(req.headers);
+      if (device) pairing.revoke(device.id);
+      sendJson(res, 200, { ok: true, revoked: Boolean(device) });
+      return true;
+    }
     // 其余控制接口只允许本机访问（配对页在电脑上打开）。
     if (!loopback) {
       sendJson(res, 403, { ok: false, reason: 'loopback-only' });
@@ -231,14 +239,6 @@ export function createLanServer(options) {
     }
 
 
-    // 手机端在列表里删掉某台电脑时，顺带把这台设备从电脑上注销。
-    // 只按请求自带的 cookie 删掉「它自己」，不能删别人的。
-    if (pathname === '/__phone/forget' && req.method === 'POST') {
-      const device = pairing.deviceFrom(req.headers);
-      if (device) pairing.revoke(device.id);
-      sendJson(res, 200, { ok: true, revoked: Boolean(device) });
-      return true;
-    }
     if (pathname === '/__phone/desktop' && req.method === 'GET') {
       sendHtml(res, 200, desktopPage({ port, upstreamPort, addresses: await lanAddresses() }));
       return true;
