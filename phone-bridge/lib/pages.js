@@ -127,6 +127,18 @@ const BASE_STYLE = `
   button.manage .chev { width: 14px; height: 14px; transition: transform .18s ease; }
   button.manage.open .chev { transform: rotate(90deg); }
 
+  /* 手动输入用的地址：等宽、可点复制 */
+  .addr-inline {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    color: #2563eb;
+    cursor: pointer;
+    border-bottom: 1px dashed rgba(37, 99, 235, .45);
+    padding-bottom: 1px;
+    transition: border-color .15s ease;
+  }
+  .addr-inline:hover { border-bottom-style: solid; border-color: #2563eb; }
+
   /* 设备列表 */
   .device {
     display: flex;
@@ -326,6 +338,12 @@ export function desktopPage({ port, upstreamPort, addresses }) {
         <div class="code" id="code" style="margin-top:8px">------</div>
         <div class="muted" id="ttl" style="text-align:center">正在读取…</div>
         <button id="rotate" class="refresh"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-2.49-6.01" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M20.5 4.2v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>刷新</button>
+        <p class="muted" style="text-align:center;margin:10px 0 0">手机手动输入时用这个地址</p>
+        <div style="text-align:center;margin-top:4px">
+          ${addresses.length
+            ? addresses.map((url) => `<span class="addr-inline" data-copy="${escapeHtml(url)}">${escapeHtml(url)}</span>`).join('<br>')
+            : '<span class="muted">未检测到局域网地址</span>'}
+        </div>
         <p class="muted" style="text-align:center;margin-bottom:0">扫码会自动带上配对码，也可以直接输入上面这 6 位数字</p>
       </div>
 
@@ -461,10 +479,13 @@ export function desktopPage({ port, upstreamPort, addresses }) {
       });
 
       document.addEventListener('click', async (event) => {
-        const value = event.target?.dataset?.copy;
-        if (!value) return;
-        try { await navigator.clipboard.writeText(value); stateEl.textContent = '已复制'; }
-        catch { stateEl.textContent = value; }
+        const el = event.target?.closest?.('[data-copy]');
+        if (!el) return;
+        const value = el.dataset.copy;
+        try { await navigator.clipboard.writeText(value); } catch {}
+        const original = el.textContent;
+        el.textContent = '已复制';
+        setTimeout(() => { el.textContent = original; }, 900);
       });
 
       manageEl.addEventListener('click', () => {
