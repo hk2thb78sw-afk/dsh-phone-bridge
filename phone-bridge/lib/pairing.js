@@ -106,7 +106,9 @@ export class Pairing {
     for (const part of raw.split(';')) {
       const index = part.indexOf('=');
       if (index < 0) continue;
-      if (part.slice(0, index).trim() !== COOKIE_NAME) continue;
+      const name = part.slice(0, index).trim();
+      // dsh-phone 是 HttpOnly 正式 cookie；dsh-phone-pub 是给手机原生侧读的副本
+      if (name !== COOKIE_NAME && name !== `${COOKIE_NAME}-pub`) continue;
       const value = part.slice(index + 1).trim();
       const dot = value.indexOf('.');
       if (dot <= 0) return undefined;

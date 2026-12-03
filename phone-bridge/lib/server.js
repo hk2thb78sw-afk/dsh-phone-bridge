@@ -9,7 +9,7 @@ import { qrSvg } from './qr.js';
 import { scanLan } from './scan.js';
 
 // 插件版本，跟 package.json 同步；用来核对「正在运行的到底是哪一版」。
-export const BRIDGE_VERSION = '0.3.6';
+export const BRIDGE_VERSION = '0.3.7';
 
 const HOP_BY_HOP = new Set([
   'connection',
@@ -155,7 +155,10 @@ export function createLanServer(options) {
       const cookie = result.cookie;
       res.setHeader(
         'set-cookie',
-        `${cookie.name}=${cookie.value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000`,
+        [
+          `${cookie.name}=${cookie.value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000`,
+          `dsh-phone-pub=${cookie.value}; Path=/; SameSite=Lax; Max-Age=31536000`,
+        ],
       );
       sendJson(res, 200, { ok: true, label: result.device.label });
       log?.(`手机已配对: ${result.device.label}`);
@@ -405,7 +408,10 @@ export function createLanServer(options) {
           const cookie = result.cookie;
           res.writeHead(302, {
             location: `${url.pathname}${url.search}` || '/',
-            'set-cookie': `${cookie.name}=${cookie.value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000`,
+            'set-cookie': [
+              `${cookie.name}=${cookie.value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000`,
+              `dsh-phone-pub=${cookie.value}; Path=/; SameSite=Lax; Max-Age=31536000`,
+            ],
           });
           res.end();
           log?.(`手机已配对: ${result.device.label}`);
