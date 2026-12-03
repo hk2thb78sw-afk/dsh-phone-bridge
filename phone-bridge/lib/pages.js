@@ -126,6 +126,48 @@ const BASE_STYLE = `
   button.manage:hover { background: #f2f6ff; border-color: rgba(37, 99, 235, .6); }
   button.manage .chev { width: 14px; height: 14px; transition: transform .18s ease; }
   button.manage.open .chev { transform: rotate(90deg); }
+
+  /* 设备列表 */
+  .device {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-top: 1px solid rgba(128, 128, 128, .14);
+  }
+  .device:first-child { border-top: 0; padding-top: 4px; }
+  .device .avatar {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 auto;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #5b8cff, #8a6bff);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .device-main { flex: 1; min-width: 0; }
+  .device-name {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .device-meta { color: #8b8f98; font-size: 12px; margin-top: 3px; }
+  button.pill-revoke {
+    flex: 0 0 auto;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: #fff;
+    color: #b42318;
+    border: 1px solid rgba(180, 35, 24, .25);
+    font-size: 12px;
+    transition: background .15s ease, border-color .15s ease;
+  }
+  button.pill-revoke:hover { background: #fef2f2; border-color: rgba(180, 35, 24, .5); }
   .field { display: flex; gap: 10px; margin-top: 12px; }
   .qr { display: flex; justify-content: center; padding: 12px 0 4px; }
   .qr img { width: 220px; height: 220px; border-radius: 12px; background: #fff; padding: 8px; border: 1px solid rgba(128,128,128,.2); }
@@ -292,7 +334,7 @@ export function desktopPage({ port, upstreamPort, addresses }) {
 
     <!-- 设备列表：默认收起，点上面的按钮展开 -->
     <div class="card" id="devicesCard" style="display:none">
-      <div class="row"><strong>已配对的设备</strong><button class="ghost" id="revoke-all">全部断开</button></div>
+      <div class="row"><strong>已配对的设备</strong><button class="pill-revoke" id="revoke-all">全部断开</button></div>
       <div id="devices"><p class="muted">还没有设备配对。</p></div>
     </div>
 
@@ -342,9 +384,14 @@ export function desktopPage({ port, upstreamPort, addresses }) {
           return;
         }
         devicesEl.innerHTML = devices.map((device) =>
-          '<div class="device row"><div><div>' + escapeHtml(device.label) + '</div>' +
-          '<div class="muted">最近使用 ' + new Date(device.lastSeenAt || device.createdAt).toLocaleString() + '</div></div>' +
-          '<button class="ghost" data-revoke="' + escapeHtml(device.id) + '">断开</button></div>'
+          '<div class="device">' +
+            '<div class="avatar">' + escapeHtml(String(device.label || '?').slice(0, 1)) + '</div>' +
+            '<div class="device-main">' +
+              '<div class="device-name">' + escapeHtml(device.label) + '</div>' +
+              '<div class="device-meta">最近使用 ' + new Date(device.lastSeenAt || device.createdAt).toLocaleString() + '</div>' +
+            '</div>' +
+            '<button class="pill-revoke" data-revoke="' + escapeHtml(device.id) + '">断开</button>' +
+          '</div>'
         ).join('');
       }
 
