@@ -245,6 +245,7 @@ export function desktopPage({ port, upstreamPort, addresses }) {
         <div class="qr" style="justify-content:center"><img id="qr" alt="配对二维码" width="220" height="220"></div>
         <div class="code" id="code" style="margin-top:8px">------</div>
         <div class="muted" id="ttl" style="text-align:center">正在读取…</div>
+        <button id="rotate" class="ghost" style="margin-top:10px">刷新二维码与配对码</button>
         <p class="muted" style="text-align:center;margin-bottom:0">扫码会自动带上配对码，也可以直接输入上面这 6 位数字</p>
       </div>
 
@@ -261,7 +262,6 @@ export function desktopPage({ port, upstreamPort, addresses }) {
     <div style="display:none">
       <span id="state"></span>
       <div id="upstream"></div>
-      <button id="rotate"></button>
       <select id="qrHost">
         ${addresses.map((url) => `<option value="${escapeHtml(url.replace(/^http:\/\//, ''))}">${escapeHtml(url)}</option>`).join('')}
       </select>
