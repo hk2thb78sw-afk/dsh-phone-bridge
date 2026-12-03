@@ -89,6 +89,9 @@ export class Pairing {
     this.state.devices.push(device);
     this.state.code = null; // 一次性
     this.persist();
+    // 立刻生成下一个码：电脑页面轮询时第一时间就能换新，
+    // 也不会有「刚用完的码还显示在页面上」的窗口。
+    this.currentCode();
     return { ok: true, device, cookie: this.cookieFor(device) };
   }
 

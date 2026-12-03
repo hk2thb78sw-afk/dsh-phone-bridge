@@ -380,6 +380,11 @@ export function desktopPage({ port, upstreamPort, addresses }) {
 
       qrHostEl.addEventListener('change', refreshQr);
       void load().then(() => setInterval(tick, 1000));
+      // 标签页切回前台时立刻刷新一次：后台标签的定时器会被浏览器节流，
+      // 否则会出现「配对成功后页面还是旧码」的错觉。
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') void tick();
+      });
       void checkUpstream();
     </script>`,
   );
