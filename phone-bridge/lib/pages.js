@@ -234,15 +234,11 @@ export function machinesPage({ port }) {
 }
 
 export function desktopPage({ port, upstreamPort, addresses }) {
-  const list = addresses.length
-    ? addresses.map((url) => `<a class="addr" data-copy="${escapeHtml(url)}">${escapeHtml(url)}</a>`).join('')
-    : '<p class="muted">没有找到局域网地址，检查一下网络连接。</p>';
-
   return shell(
     '连接器 · 配对',
     `
     <h1>连接器</h1>
-    <p class="muted">手机和电脑在同一个 Wi-Fi / 局域网时，用手机扫描或打开下面的地址，再输入配对码。</p>
+    <p class="muted">手机和电脑连到同一个 Wi-Fi，然后用手机扫下面的二维码；不方便扫码时，手动输入配对码也可以。</p>
 
     <div class="card">
       <div class="row"><strong>配对码</strong><span class="pill" id="state">服务运行中</span></div>
@@ -250,7 +246,7 @@ export function desktopPage({ port, upstreamPort, addresses }) {
       <div class="muted" id="ttl">正在读取…</div>
       <div class="muted" id="upstream">正在检查与 DSH 的连接…</div>
       <div class="row" style="margin-top:12px">
-        <span class="muted">端口 ${escapeHtml(port)} → 本机 ${escapeHtml(upstreamPort)}</span>
+        <span></span>
         <button id="rotate">换一个</button>
       </div>
     </div>
@@ -258,16 +254,10 @@ export function desktopPage({ port, upstreamPort, addresses }) {
     <div class="card">
       <div class="row"><strong>扫码配对</strong><span class="muted">手机相机扫这个码</span></div>
       <div class="qr"><img id="qr" alt="配对二维码" width="220" height="220"></div>
-      <select id="qrHost" class="addr" style="width:100%;border:0;font-family:inherit">
+      <select id="qrHost" class="addr" style="display:none">
         ${addresses.map((url) => `<option value="${escapeHtml(url.replace(/^http:\/\//, ''))}">${escapeHtml(url)}</option>`).join('')}
       </select>
-      <p class="muted" style="margin-bottom:0">扫完会自动带上配对码，不需要手输。地址有多张网卡时会列出多个，选手机实际能连上的那个。</p>
-    </div>
-
-    <div class="card">
-      <strong>手机打开这个地址</strong>
-      ${list}
-      <p class="muted" style="margin-bottom:0">点一下地址可以复制。手机换到别的网络时，电脑的 IP 可能变化，回来这里重新看即可。手机上也可以直接收藏「<span style="font-family:ui-monospace,monospace">/__phone/machines</span>」这个列表页。</p>
+      <p class="muted" style="margin-bottom:0">扫码后会自动带上配对码，不需要手输。</p>
     </div>
 
     <div class="card">
@@ -275,7 +265,7 @@ export function desktopPage({ port, upstreamPort, addresses }) {
       <div id="devices"><p class="muted">还没有设备配对。</p></div>
     </div>
 
-    <p class="muted">同一个局域网里的其他人拿到地址也进不来，必须输入上面的配对码。配对码 5 分钟有效，用一次就作废。</p>
+    <p class="muted">配对码 5 分钟有效，用一次就作废。手机配对一次之后，下次打开就直接进。</p>
     <script>
       const codeEl = document.getElementById('code');
       const ttlEl = document.getElementById('ttl');
