@@ -239,23 +239,29 @@ export function desktopPage({ port, upstreamPort, addresses }) {
     `
     <div style="text-align:center">
       <h1 style="margin-bottom:8px">扫码配对</h1>
-      <p class="muted" style="text-align:center;margin-top:0">手机和电脑连到同一个 Wi-Fi，用手机相机扫描下面的二维码</p>
+      <p class="muted" style="text-align:center;margin-top:0">手机和电脑连到同一个 Wi-Fi，扫码或输入下面的配对码</p>
 
       <div class="card" style="text-align:center">
         <div class="qr" style="justify-content:center"><img id="qr" alt="配对二维码" width="220" height="220"></div>
-        <p class="muted" style="text-align:center;margin-bottom:0">扫码后会自动带上配对码，不需要手输</p>
+        <div class="code" id="code" style="margin-top:8px">------</div>
+        <div class="muted" id="ttl" style="text-align:center">正在读取…</div>
+        <p class="muted" style="text-align:center;margin-bottom:0">扫码会自动带上配对码，也可以直接输入上面这 6 位数字</p>
       </div>
+
+      <button id="manage" class="ghost" style="margin-top:4px">管理已配对的设备</button>
+    </div>
+
+    <!-- 设备列表：默认收起，点上面的按钮展开 -->
+    <div class="card" id="devicesCard" style="display:none">
+      <div class="row"><strong>已配对的设备</strong><button class="ghost" id="revoke-all">全部断开</button></div>
+      <div id="devices"><p class="muted">还没有设备配对。</p></div>
     </div>
 
     <!-- 以下元素不显示，但脚本仍在用：保留它们避免报错 -->
     <div style="display:none">
       <span id="state"></span>
-      <div class="code" id="code">------</div>
-      <div id="ttl"></div>
       <div id="upstream"></div>
       <button id="rotate"></button>
-      <div id="devices"></div>
-      <button id="revoke-all"></button>
       <select id="qrHost">
         ${addresses.map((url) => `<option value="${escapeHtml(url.replace(/^http:\/\//, ''))}">${escapeHtml(url)}</option>`).join('')}
       </select>
@@ -267,6 +273,8 @@ export function desktopPage({ port, upstreamPort, addresses }) {
       const stateEl = document.getElementById('state');
       const devicesEl = document.getElementById('devices');
       const upstreamEl = document.getElementById('upstream');
+      const manageEl = document.getElementById('manage');
+      const devicesCardEl = document.getElementById('devicesCard');
       let expiresAt = 0;
       let shownCode = '';
       let lastPoll = 0;
@@ -367,6 +375,12 @@ export function desktopPage({ port, upstreamPort, addresses }) {
         if (!value) return;
         try { await navigator.clipboard.writeText(value); stateEl.textContent = '已复制'; }
         catch { stateEl.textContent = value; }
+      });
+
+      manageEl.addEventListener('click', () => {
+        const open = devicesCardEl.style.display !== 'none';
+        devicesCardEl.style.display = open ? 'none' : 'block';
+        manageEl.textContent = open ? '管理已配对的设备' : '收起设备列表';
       });
 
       qrHostEl.addEventListener('change', refreshQr);
