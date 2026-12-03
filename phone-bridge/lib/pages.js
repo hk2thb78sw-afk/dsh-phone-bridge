@@ -341,7 +341,7 @@ export function desktopPage({ port, upstreamPort, addresses }) {
         <p class="muted" style="text-align:center;margin:10px 0 0">手机手动输入时用这个地址</p>
         <div style="text-align:center;margin-top:4px">
           ${addresses.length
-            ? addresses.map((url) => `<span class="addr-inline" data-copy="${escapeHtml(url)}">${escapeHtml(url)}</span>`).join('<br>')
+            ? addresses.map((url) => { const shown = url.replace(/^https?:\/\//, ""); return `<span class="addr-inline" data-copy="${escapeHtml(shown)}">${escapeHtml(shown)}</span>`; }).join('<br>')
             : '<span class="muted">未检测到局域网地址</span>'}
         </div>
         <p class="muted" style="text-align:center;margin-bottom:0">扫码会自动带上配对码，也可以直接输入上面这 6 位数字</p>
