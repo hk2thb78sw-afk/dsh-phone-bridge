@@ -9,7 +9,7 @@ import { qrSvg } from './qr.js';
 import { scanLan } from './scan.js';
 
 // 插件版本，跟 package.json 同步；用来核对「正在运行的到底是哪一版」。
-export const BRIDGE_VERSION = '0.3.5';
+export const BRIDGE_VERSION = '0.3.6';
 
 const HOP_BY_HOP = new Set([
   'connection',
@@ -216,6 +216,15 @@ export function createLanServer(options) {
         expiresAt: code.expiresAt,
         devices: pairing.devices,
       });
+      return true;
+    }
+
+    // 手机端用来确认「这台手机是否仍然被这台电脑信任」。
+    // 只返回一个布尔值，不泄露设备列表，也不需要本机身份。
+    if (pathname === '/__phone/paired' && req.method === 'GET') {
+      const device = pairing.deviceFrom(req.headers);
+      if (device) pairing.touch(device);
+      sendJson(res, 200, { ok: true, paired: Boolean(device) });
       return true;
     }
 
