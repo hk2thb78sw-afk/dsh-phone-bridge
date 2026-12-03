@@ -88,10 +88,13 @@ const BASE_STYLE = `
     cursor: pointer;
   }
   button.ghost { background: transparent; color: #b42318; padding: 6px 10px; }
-  /* 刷新按钮：胶囊形、主色，只有两个字 */
+  /* 刷新：主色胶囊 + 旋转图标 */
   button.refresh {
     margin-top: 12px;
-    padding: 9px 26px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 24px;
     border-radius: 999px;
     background: #2563eb;
     color: #fff;
@@ -102,6 +105,27 @@ const BASE_STYLE = `
   }
   button.refresh:hover { background: #1d4ed8; }
   button.refresh:active { transform: scale(.97); }
+  button.refresh .icon { width: 16px; height: 16px; }
+  button.refresh.spinning .icon { animation: spin .55s ease; }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+  /* 管理设备：描边胶囊 + 箭头 */
+  button.manage {
+    margin-top: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: #fff;
+    color: #2563eb;
+    border: 1px solid rgba(37, 99, 235, .35);
+    font-size: 13px;
+    transition: background .15s ease, border-color .15s ease;
+  }
+  button.manage:hover { background: #f2f6ff; border-color: rgba(37, 99, 235, .6); }
+  button.manage .chev { width: 14px; height: 14px; transition: transform .18s ease; }
+  button.manage.open .chev { transform: rotate(90deg); }
   .field { display: flex; gap: 10px; margin-top: 12px; }
   .qr { display: flex; justify-content: center; padding: 12px 0 4px; }
   .qr img { width: 220px; height: 220px; border-radius: 12px; background: #fff; padding: 8px; border: 1px solid rgba(128,128,128,.2); }
@@ -259,11 +283,11 @@ export function desktopPage({ port, upstreamPort, addresses }) {
         <div class="qr" style="justify-content:center"><img id="qr" alt="配对二维码" width="220" height="220"></div>
         <div class="code" id="code" style="margin-top:8px">------</div>
         <div class="muted" id="ttl" style="text-align:center">正在读取…</div>
-        <button id="rotate" class="refresh">刷新</button>
+        <button id="rotate" class="refresh"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-2.49-6.01" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M20.5 4.2v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>刷新</button>
         <p class="muted" style="text-align:center;margin-bottom:0">扫码会自动带上配对码，也可以直接输入上面这 6 位数字</p>
       </div>
 
-      <button id="manage" class="ghost" style="margin-top:4px">管理已配对的设备</button>
+      <button id="manage" class="manage"><span id="manageLabel">管理已配对的设备</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
 
     <!-- 设备列表：默认收起，点上面的按钮展开 -->
@@ -353,7 +377,12 @@ export function desktopPage({ port, upstreamPort, addresses }) {
         }
       }
 
-      document.getElementById('rotate').addEventListener('click', async () => {
+      document.getElementById('rotate').addEventListener('click', async (event) => {
+        const button = event.currentTarget;
+        button.classList.remove('spinning');
+        void button.offsetWidth;
+        button.classList.add('spinning');
+        setTimeout(() => button.classList.remove('spinning'), 600);
         const response = await fetch('/__phone/rotate', { method: 'POST' });
         const data = await response.json();
         codeEl.textContent = data.code;
@@ -394,7 +423,9 @@ export function desktopPage({ port, upstreamPort, addresses }) {
       manageEl.addEventListener('click', () => {
         const open = devicesCardEl.style.display !== 'none';
         devicesCardEl.style.display = open ? 'none' : 'block';
-        manageEl.textContent = open ? '管理已配对的设备' : '收起设备列表';
+        manageEl.classList.toggle('open', !open);
+        const label = document.getElementById('manageLabel');
+        if (label) label.textContent = open ? '管理已配对的设备' : '收起设备列表';
       });
 
       qrHostEl.addEventListener('change', refreshQr);
