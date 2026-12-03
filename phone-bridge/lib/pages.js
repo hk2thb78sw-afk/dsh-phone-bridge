@@ -237,35 +237,30 @@ export function desktopPage({ port, upstreamPort, addresses }) {
   return shell(
     '连接器 · 配对',
     `
-    <h1>连接器</h1>
-    <p class="muted">手机和电脑连到同一个 Wi-Fi，然后用手机扫下面的二维码；不方便扫码时，手动输入配对码也可以。</p>
+    <div style="text-align:center">
+      <h1 style="margin-bottom:8px">扫码配对</h1>
+      <p class="muted" style="text-align:center;margin-top:0">手机和电脑连到同一个 Wi-Fi，用手机相机扫描下面的二维码</p>
 
-    <div class="card">
-      <div class="row"><strong>配对码</strong><span class="pill" id="state">服务运行中</span></div>
-      <div class="code" id="code">------</div>
-      <div class="muted" id="ttl">正在读取…</div>
-      <div class="muted" id="upstream">正在检查与 DSH 的连接…</div>
-      <div class="row" style="margin-top:12px">
-        <span></span>
-        <button id="rotate">换一个</button>
+      <div class="card" style="text-align:center">
+        <div class="qr" style="justify-content:center"><img id="qr" alt="配对二维码" width="220" height="220"></div>
+        <p class="muted" style="text-align:center;margin-bottom:0">扫码后会自动带上配对码，不需要手输</p>
       </div>
     </div>
 
-    <div class="card">
-      <div class="row"><strong>扫码配对</strong><span class="muted">手机相机扫这个码</span></div>
-      <div class="qr"><img id="qr" alt="配对二维码" width="220" height="220"></div>
-      <select id="qrHost" class="addr" style="display:none">
+    <!-- 以下元素不显示，但脚本仍在用：保留它们避免报错 -->
+    <div style="display:none">
+      <span id="state"></span>
+      <div class="code" id="code">------</div>
+      <div id="ttl"></div>
+      <div id="upstream"></div>
+      <button id="rotate"></button>
+      <div id="devices"></div>
+      <button id="revoke-all"></button>
+      <select id="qrHost">
         ${addresses.map((url) => `<option value="${escapeHtml(url.replace(/^http:\/\//, ''))}">${escapeHtml(url)}</option>`).join('')}
       </select>
-      <p class="muted" style="margin-bottom:0">扫码后会自动带上配对码，不需要手输。</p>
     </div>
 
-    <div class="card">
-      <div class="row"><strong>已配对的设备</strong><button class="ghost" id="revoke-all">全部断开</button></div>
-      <div id="devices"><p class="muted">还没有设备配对。</p></div>
-    </div>
-
-    <p class="muted">配对码 5 分钟有效，用一次就作废。手机配对一次之后，下次打开就直接进。</p>
     <script>
       const codeEl = document.getElementById('code');
       const ttlEl = document.getElementById('ttl');
