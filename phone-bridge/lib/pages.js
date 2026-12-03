@@ -88,6 +88,20 @@ const BASE_STYLE = `
     cursor: pointer;
   }
   button.ghost { background: transparent; color: #b42318; padding: 6px 10px; }
+  /* 刷新按钮：胶囊形、主色，只有两个字 */
+  button.refresh {
+    margin-top: 12px;
+    padding: 9px 26px;
+    border-radius: 999px;
+    background: #2563eb;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    transition: background .15s ease, transform .1s ease;
+  }
+  button.refresh:hover { background: #1d4ed8; }
+  button.refresh:active { transform: scale(.97); }
   .field { display: flex; gap: 10px; margin-top: 12px; }
   .qr { display: flex; justify-content: center; padding: 12px 0 4px; }
   .qr img { width: 220px; height: 220px; border-radius: 12px; background: #fff; padding: 8px; border: 1px solid rgba(128,128,128,.2); }
@@ -245,7 +259,7 @@ export function desktopPage({ port, upstreamPort, addresses }) {
         <div class="qr" style="justify-content:center"><img id="qr" alt="配对二维码" width="220" height="220"></div>
         <div class="code" id="code" style="margin-top:8px">------</div>
         <div class="muted" id="ttl" style="text-align:center">正在读取…</div>
-        <button id="rotate" class="ghost" style="margin-top:10px">刷新二维码与配对码</button>
+        <button id="rotate" class="refresh">刷新</button>
         <p class="muted" style="text-align:center;margin-bottom:0">扫码会自动带上配对码，也可以直接输入上面这 6 位数字</p>
       </div>
 
