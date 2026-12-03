@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $dist = Join-Path $root 'dist'
 $staging = Join-Path $dist 'staging'
-$version = '0.4.6'
+$version = '0.4.7'
 $zipName = "dsh-phone-bridge-$version.zip"
 
 if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
