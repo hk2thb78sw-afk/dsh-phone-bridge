@@ -284,6 +284,7 @@ export function desktopPage({ port, upstreamPort, addresses }) {
       const upstreamEl = document.getElementById('upstream');
       let expiresAt = 0;
       let shownCode = '';
+      let lastPoll = 0;
       const qrEl = document.getElementById('qr');
       const qrHostEl = document.getElementById('qrHost');
 
@@ -337,7 +338,12 @@ export function desktopPage({ port, upstreamPort, addresses }) {
         ttlEl.textContent = left > 0
           ? '有效期还剩 ' + minutes + ' 分 ' + String(seconds).padStart(2, '0') + ' 秒，用过即失效'
           : '已过期，正在换一个新的…';
-        if (left <= 0) { expiresAt = 0; void load(); }
+        // 每 2 秒重新拉一次状态：配对成功后电脑会立刻换新码，
+        // 不轮询的话页面要等旧码过期才知道，看起来就像“没刷新”。
+        if (Date.now() - lastPoll > 2000) {
+          lastPoll = Date.now();
+          void load().catch(() => {});
+        }
       }
 
       document.getElementById('rotate').addEventListener('click', async () => {
