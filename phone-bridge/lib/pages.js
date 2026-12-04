@@ -618,6 +618,7 @@ const MOBILE_SCRIPT = `
   const UNAVAILABLE = '文件资源服务不可用';
   let openButton;
   let refreshTimer;
+  let lastState = '';
 
   const removeButton = () => {
     if (openButton) {
@@ -673,8 +674,16 @@ const MOBILE_SCRIPT = `
       scope = scope.parentElement;
     }
     if (!path) {
+      if (lastState !== 'nopath') {
+        lastState = 'nopath';
+        post('panel', 'marker without path', location.href, 0);
+      }
       removeButton();
       return;
+    }
+    if (lastState !== path) {
+      lastState = path;
+      post('panel', 'path ' + path, location.href, 0);
     }
     if (openButton && openButton.dataset.path === path) return;
     removeButton();
@@ -697,9 +706,17 @@ const MOBILE_SCRIPT = `
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(refresh, 250);
   });
-  if (document.body) {
+
+  // 脚本在 <head> 里执行时 document.body 还是 null，必须等 DOM 就绪。
+  const startWatching = () => {
+    post('panel', 'start bridge=' + (window.JJSBridge ? 'yes' : 'no'), location.href, 0);
     observer.observe(document.body, { childList: true, subtree: true });
-    setTimeout(refresh, 1000);
+    setTimeout(refresh, 800);
+  };
+  if (document.body) {
+    startWatching();
+  } else {
+    document.addEventListener('DOMContentLoaded', startWatching, { once: true });
   }
 })();
 `;
