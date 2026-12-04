@@ -635,6 +635,9 @@ const MOBILE_SCRIPT = `
       // 只看真正可见的面板：切到别的 tab 后隐藏的内容不算。
       const box = node.getBoundingClientRect();
       if (box.width < 1 || box.height < 1) continue;
+      if (box.bottom < 0 || box.top > window.innerHeight) continue;
+      const style = window.getComputedStyle(node);
+      if (style.visibility === 'hidden' || style.display === 'none') continue;
       return node;
     }
     return undefined;
@@ -664,7 +667,34 @@ const MOBILE_SCRIPT = `
     location.href = 'jjs-file://open?path=' + encodeURIComponent(path);
   };
 
+  // 判断某个文件标签页是不是当前选中的那个；找不到标签栏时返回 undefined（不限制）。
+  const isFileTabActive = (fileName) => {
+    let tabs;
+    try {
+      tabs = document.querySelectorAll('[role="tab"]');
+    } catch (error) {
+      return undefined;
+    }
+    if (!tabs || tabs.length === 0) return undefined;
+    for (const tab of tabs) {
+      const text = (tab.textContent || '').trim();
+      if (!text.includes(fileName)) continue;
+      const selected = tab.getAttribute('aria-selected');
+      if (selected === 'true') return true;
+      if (selected === 'false') return false;
+      const classes = typeof tab.className === 'string' ? tab.className : '';
+      if (/active|selected|current/i.test(classes)) return true;
+      return false;
+    }
+    return undefined;
+  };
+
   const refresh = () => {
+    // 便宜的预判：整页都没有这句提示时直接收起按钮。
+    if (!document.body || !(document.body.textContent || '').includes(UNAVAILABLE)) {
+      removeButton();
+      return;
+    }
     const marker = findMarker();
     if (!marker) {
       removeButton();
@@ -689,21 +719,30 @@ const MOBILE_SCRIPT = `
       lastState = path;
       post('panel', 'path ' + path, location.href, 0);
     }
-    if (openButton && openButton.dataset.path === path) return;
+    const fileName = decodeURIComponent(path.split('/').pop() || '');
+    const active = isFileTabActive(fileName);
+    if (active === false) {
+      removeButton();
+      return;
+    }
+    if (openButton && openButton.isConnected && openButton.dataset.path === path) return;
     removeButton();
     openButton = document.createElement('button');
     openButton.textContent = '用 JJS Link 打开';
     openButton.dataset.path = path;
-    openButton.style.cssText = 'position:fixed;left:50%;bottom:30px;transform:translateX(-50%);'
-      + 'z-index:2147483647;padding:12px 24px;border:0;border-radius:999px;'
-      + 'background:#2563eb;color:#fff;font-size:15px;font-weight:500;'
-      + 'box-shadow:0 8px 24px rgba(0,0,0,.32);font-family:inherit;';
+    // 直接塞进面板内部：面板可见时按钮才可见，关掉标签页按钮跟着消失。
+    openButton.style.cssText = 'display:inline-block;margin:16px auto 8px;padding:10px 22px;'
+      + 'border:0;border-radius:999px;background:#2563eb;color:#fff;font-size:15px;'
+      + 'font-weight:500;box-shadow:0 6px 18px rgba(37,99,235,.35);font-family:inherit;';
     openButton.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
       openFile(path);
     }, true);
-    document.body.appendChild(openButton);
+    const host = marker.parentElement || marker.parentNode;
+    if (host) {
+      host.insertBefore(openButton, marker.nextSibling);
+    }
   };
 
   const observer = new MutationObserver(() => {
@@ -715,7 +754,9 @@ const MOBILE_SCRIPT = `
   const startWatching = () => {
     post('panel', 'start bridge=' + (window.JJSBridge ? 'yes' : 'no'), location.href, 0);
     observer.observe(document.body, { childList: true, subtree: true });
-    setTimeout(refresh, 800);
+    // 面板可能在布局完成前就出现，另外用定时器补扫，保证不会漏。
+    setInterval(refresh, 900);
+    setTimeout(refresh, 600);
   };
   if (document.body) {
     startWatching();
