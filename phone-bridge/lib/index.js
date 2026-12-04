@@ -117,6 +117,8 @@ export function apply(ctx, config = {}) {
         transformHtml: injectMobile,
         log,
         files,
+        logFile: join(dirname(statePath()), 'web-log.txt'),
+        userAgent: typeof config.userAgent === 'string' ? config.userAgent : undefined,
         resolveAddresses: () => listAddresses({ file: join(dirname(statePath()), 'adapters.json'), log }),
       });
       try {

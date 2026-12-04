@@ -4,12 +4,13 @@
 import http from 'node:http';
 import net from 'node:net';
 import { hostname, networkInterfaces } from 'node:os';
+import { appendFileSync } from 'node:fs';
 import { desktopPage, machinesPage, pairPage } from './pages.js';
 import { qrSvg } from './qr.js';
 import { scanLan } from './scan.js';
 
 // 插件版本，跟 package.json 同步；用来核对「正在运行的到底是哪一版」。
-export const BRIDGE_VERSION = '0.6.2';
+export const BRIDGE_VERSION = '0.6.5';
 
 const HOP_BY_HOP = new Set([
   'connection',
@@ -95,7 +96,7 @@ function sendHtml(res, status, html) {
  * @param {(message: string) => void} [options.log]
  */
 export function createLanServer(options) {
-  const { port, bind, upstreamPort, pairing, getCookie, transformHtml, log, resolveAddresses, files } = options;
+  const { port, bind, upstreamPort, pairing, getCookie, transformHtml, log, resolveAddresses, files, logFile, userAgent } = options;
   const lanAddresses = async () => {
     if (typeof resolveAddresses === 'function') {
       try {
@@ -205,8 +206,26 @@ export function createLanServer(options) {
       return true;
     }
 
+    // 手机浏览器侧的报错回传：写进电脑上的 web-log.txt，方便排查。
+    if (pathname === '/__phone/log' && req.method === 'GET') {
+      const device = pairing.deviceFrom(req.headers);
+      if (device) {
+        const query = new URL(req.url ?? '/', 'http://phone-bridge.internal').searchParams;
+        const line = new Date().toISOString()
+          + ' [' + (query.get('kind') ?? 'log') + '] '
+          + (query.get('msg') ?? '')
+          + ' @ ' + (query.get('src') ?? '') + ':' + (query.get('line') ?? '0');
+        try {
+          if (logFile) appendFileSync(logFile, line + '\n');
+        } catch {}
+        log('web ' + line);
+      }
+      res.writeHead(204);
+      res.end();
+      return true;
+    }
     // 只读文件浏览：必须已配对，只能看工作区内的文件。
-    if ((pathname === '/__phone/files' || pathname === '/__phone/file') && req.method === 'GET') {
+    if ((pathname === '/__phone/files' || pathname === '/__phone/file' || pathname === '/__phone/find') && req.method === 'GET') {
       const device = pairing.deviceFrom(req.headers);
       if (!device) {
         sendJson(res, 401, { ok: false, error: '未配对' });
@@ -221,6 +240,10 @@ export function createLanServer(options) {
       try {
         if (pathname === '/__phone/files') {
           sendJson(res, 200, await files.list(target));
+          return true;
+        }
+        if (pathname === '/__phone/find') {
+          sendJson(res, 200, await files.find(target));
           return true;
         }
         const file = await files.read(target);
@@ -321,6 +344,8 @@ export function createLanServer(options) {
       headers[name] = value;
     }
     headers.host = authority;
+    // 可选：把手机的 UA 伪装成桌面浏览器，规避上游按 UA 做的功能裁剪。
+    if (typeof userAgent === 'string' && userAgent.length > 0) headers['user-agent'] = userAgent;
     if (typeof headers.origin === 'string') headers.origin = `http://${authority}`;
     if (typeof headers.referer === 'string') {
       try {

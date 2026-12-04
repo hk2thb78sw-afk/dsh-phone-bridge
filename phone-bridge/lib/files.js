@@ -191,4 +191,44 @@ export class FileService {
     const buffer = await readFile(resolved.real);
     return { buffer, kind: kindOf(resolved.real), mime: mimeOf(resolved.real), size: info.size };
   }
+
+  /**
+   * 按相对路径在所有工作区里查找一个文件。
+   * 用于「在 DSH 页面里点文件」时定位到具体工作区。
+   */
+  async find(relPath) {
+    if (!this.enabled) throw fail(404, '文件浏览未启用');
+    const raw = String(relPath ?? '').trim();
+    if (raw.length === 0) throw fail(400, '缺少路径');
+    const normalized = raw.replace(/\\\\/g, '/').replace(/^\/+/, '');
+
+    for (let index = 0; index < this.roots.length; index += 1) {
+      const root = this.roots[index];
+      const target = resolve(root.real, normalized);
+      if (target !== root.real && !target.startsWith(root.real + sep)) continue;
+      let real;
+      try {
+        real = await realpath(target);
+      } catch {
+        continue;
+      }
+      if (real !== root.real && !real.startsWith(root.real + sep)) continue;
+      let info;
+      try {
+        info = await stat(real);
+      } catch {
+        continue;
+      }
+      if (!info.isFile()) continue;
+      return {
+        ok: true,
+        path: this.toClientPath(real, index),
+        dir: this.toClientPath(resolve(real, '..'), index),
+        name: real.split(sep).pop() ?? '',
+        kind: kindOf(real),
+        display: this.displayPath(real, index),
+      };
+    }
+    throw fail(404, '找不到这个文件');
+  }
 }

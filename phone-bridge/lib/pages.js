@@ -579,6 +579,128 @@ const MOBILE_SCRIPT = `
   meta.setAttribute('name', 'theme-color');
   meta.setAttribute('content', matchMedia('(prefers-color-scheme: dark)').matches ? '#151517' : '#ffffff');
   document.head.appendChild(meta);
+
+  // 采集浏览器侧的报错，写回电脑排查用（手机上没有控制台可看）。
+  const post = (kind, msg, src, line) => {
+    try {
+      const params = new URLSearchParams({
+        kind,
+        msg: String(msg ?? '').slice(0, 500),
+        src: String(src ?? '').slice(0, 200),
+        line: String(line ?? 0),
+      });
+      fetch('/__phone/log?' + params.toString(), { keepalive: true }).catch(() => {});
+    } catch {
+      // 忽略
+    }
+  };
+  window.addEventListener('error', (event) => {
+    post('error', event.message, event.filename, event.lineno);
+  }, true);
+  window.addEventListener('unhandledrejection', (event) => {
+    const reason = event.reason;
+    post('reject', (reason && (reason.stack || reason.message)) || reason, '', 0);
+  });
+  const nativeError = console.error.bind(console);
+  console.error = (...args) => {
+    post('console', args.map((item) => String(item)).join(' '), '', 0);
+    nativeError(...args);
+  };
+  post('boot',
+    'secure=' + window.isSecureContext
+    + ' subtle=' + (window.crypto && window.crypto.subtle ? 'yes' : 'no')
+    + ' sw=' + ('serviceWorker' in navigator ? 'yes' : 'no')
+    + ' ua=' + navigator.userAgent.slice(0, 90),
+    location.href, 0);
+
+  // ---- 接管「文件资源服务不可用」----
+  // ArkWeb 里 DSH 的预览服务起不来，这里在面板上加一个按钮，直接跳 App 的原生文件页。
+  const UNAVAILABLE = '文件资源服务不可用';
+  let openButton;
+  let refreshTimer;
+
+  const removeButton = () => {
+    if (openButton) {
+      openButton.remove();
+      openButton = undefined;
+    }
+  };
+
+  const findMarker = () => {
+    const nodes = document.body ? document.body.getElementsByTagName('*') : [];
+    for (const node of nodes) {
+      if (node.children.length > 0) continue;
+      if ((node.textContent || '').includes(UNAVAILABLE)) return node;
+    }
+    return undefined;
+  };
+
+  const pathInScope = (scope) => {
+    const text = scope.innerText || '';
+    for (const line of text.split('\n')) {
+      const value = line.trim();
+      if (value.length < 4 || value === UNAVAILABLE) continue;
+      if (!value.includes('/') && !value.includes('\\')) continue;
+      if (!/\.[A-Za-z0-9]{1,8}$/.test(value)) continue;
+      return value;
+    }
+    return '';
+  };
+
+  const openFile = (path) => {
+    try {
+      if (window.JJSBridge && typeof window.JJSBridge.openFile === 'function') {
+        window.JJSBridge.openFile(path);
+        return;
+      }
+    } catch {
+      // 退回到自定义 scheme
+    }
+    location.href = 'jjs-file://open?path=' + encodeURIComponent(path);
+  };
+
+  const refresh = () => {
+    const marker = findMarker();
+    if (!marker) {
+      removeButton();
+      return;
+    }
+    let scope = marker;
+    let path = '';
+    for (let depth = 0; depth < 8 && scope; depth += 1) {
+      path = pathInScope(scope);
+      if (path) break;
+      scope = scope.parentElement;
+    }
+    if (!path) {
+      removeButton();
+      return;
+    }
+    if (openButton && openButton.dataset.path === path) return;
+    removeButton();
+    openButton = document.createElement('button');
+    openButton.textContent = '用 JJS Link 打开';
+    openButton.dataset.path = path;
+    openButton.style.cssText = 'position:fixed;left:50%;bottom:30px;transform:translateX(-50%);'
+      + 'z-index:2147483647;padding:12px 24px;border:0;border-radius:999px;'
+      + 'background:#2563eb;color:#fff;font-size:15px;font-weight:500;'
+      + 'box-shadow:0 8px 24px rgba(0,0,0,.32);font-family:inherit;';
+    openButton.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      openFile(path);
+    }, true);
+    document.body.appendChild(openButton);
+  };
+
+  const observer = new MutationObserver(() => {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(refresh, 250);
+  });
+  if (document.body) {
+    observer.observe(document.body, { childList: true, subtree: true });
+    setTimeout(refresh, 1000);
+  }
 })();
 `;
 
