@@ -4,12 +4,13 @@
 // 的 DSH Web 服务，并复用进程内的 launch token 换出合法 cookie。手机上看到的就是
 // 完整的 DSH 界面，审批、提问、停止、新会话全都在。
 import { homedir } from 'node:os';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Pairing } from './pairing.js';
 import { createLanServer } from './server.js';
 import { listAddresses } from './adapters.js';
 import { injectMobile } from './pages.js';
+import { FileService } from './files.js';
 
 export const name = 'phone-bridge';
 export const inject = ['connection', 'webServer'];
@@ -19,6 +20,27 @@ const DEFAULT_PORT = 4870;
 function statePath() {
   const home = process.env.DSH_HOME || join(homedir(), '.dsh');
   return join(home, 'phone-bridge', 'state.json');
+}
+
+/** 工作区来源：优先配置，其次读 DSH 自己的 workspace.json。 */
+function workspaceRoots(config) {
+  const configured = config.workspace;
+  if (Array.isArray(configured)) {
+    return configured.map((item) => (typeof item === 'string' ? { path: item } : item));
+  }
+  if (typeof configured === 'string' && configured.trim()) {
+    return [{ path: configured.trim() }];
+  }
+  const home = process.env.DSH_HOME || join(homedir(), '.dsh');
+  try {
+    const data = JSON.parse(readFileSync(join(home, 'storages', 'workspace.json'), 'utf8'));
+    const rows = Object.values(data?.tables?.workspaces ?? {});
+    return rows
+      .map((row) => ({ name: row?.title, path: row?.path }))
+      .filter((row) => typeof row.path === 'string' && row.path.length > 0);
+  } catch {
+    return [];
+  }
 }
 
 function isLoopback(address) {
@@ -32,6 +54,7 @@ export function apply(ctx, config = {}) {
   const port = Number(config.port ?? DEFAULT_PORT);
   const bind = typeof config.bind === 'string' && config.bind ? config.bind : '0.0.0.0';
   const pairing = new Pairing(statePath());
+  const files = new FileService(workspaceRoots(config));
   const log = (message) => console.log(`[phone-bridge] ${message}`);
 
   /** 启动结果写一份到磁盘，端口没起来时可以据此判断原因。 */
@@ -78,6 +101,9 @@ export function apply(ctx, config = {}) {
   const start = async () => {
     if (closed) return;
     const upstreamPort = await waitForUpstreamPort();
+    await files.init();
+    if (files.enabled) log(`文件浏览已启用: ${files.rootLabel}`);
+    else log('文件浏览未启用：没有可用的工作区');
 
     // 重启时旧进程可能还没释放端口：重试到 60 秒，而不是直接放弃。
     for (let attempt = 0; attempt < 30; attempt += 1) {
@@ -90,6 +116,7 @@ export function apply(ctx, config = {}) {
         getCookie: mintCookie,
         transformHtml: injectMobile,
         log,
+        files,
         resolveAddresses: () => listAddresses({ file: join(dirname(statePath()), 'adapters.json'), log }),
       });
       try {

@@ -9,7 +9,7 @@ import { qrSvg } from './qr.js';
 import { scanLan } from './scan.js';
 
 // 插件版本，跟 package.json 同步；用来核对「正在运行的到底是哪一版」。
-export const BRIDGE_VERSION = '0.5.0';
+export const BRIDGE_VERSION = '0.6.2';
 
 const HOP_BY_HOP = new Set([
   'connection',
@@ -95,7 +95,7 @@ function sendHtml(res, status, html) {
  * @param {(message: string) => void} [options.log]
  */
 export function createLanServer(options) {
-  const { port, bind, upstreamPort, pairing, getCookie, transformHtml, log, resolveAddresses } = options;
+  const { port, bind, upstreamPort, pairing, getCookie, transformHtml, log, resolveAddresses, files } = options;
   const lanAddresses = async () => {
     if (typeof resolveAddresses === 'function') {
       try {
@@ -204,6 +204,40 @@ export function createLanServer(options) {
       sendJson(res, 200, { ok: true, revoked: Boolean(device) });
       return true;
     }
+
+    // 只读文件浏览：必须已配对，只能看工作区内的文件。
+    if ((pathname === '/__phone/files' || pathname === '/__phone/file') && req.method === 'GET') {
+      const device = pairing.deviceFrom(req.headers);
+      if (!device) {
+        sendJson(res, 401, { ok: false, error: '未配对' });
+        return true;
+      }
+      pairing.touch(device);
+      if (!files || !files.enabled) {
+        sendJson(res, 404, { ok: false, error: '文件浏览未启用' });
+        return true;
+      }
+      const target = new URL(req.url ?? '/', 'http://phone-bridge.internal').searchParams.get('path') ?? '';
+      try {
+        if (pathname === '/__phone/files') {
+          sendJson(res, 200, await files.list(target));
+          return true;
+        }
+        const file = await files.read(target);
+        res.writeHead(200, {
+          'content-type': file.mime,
+          'content-length': String(file.buffer.length),
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+        });
+        res.end(file.buffer);
+      } catch (error) {
+        const status = error?.code === 'ENOENT' ? 404 : Number(error?.status ?? 500);
+        sendJson(res, status, { ok: false, error: String(error?.message ?? error) });
+      }
+      return true;
+    }
+
     // 其余控制接口只允许本机访问（配对页在电脑上打开）。
     if (!loopback) {
       sendJson(res, 403, { ok: false, reason: 'loopback-only' });
