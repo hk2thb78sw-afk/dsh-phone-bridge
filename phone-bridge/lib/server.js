@@ -10,7 +10,7 @@ import { qrSvg } from './qr.js';
 import { scanLan } from './scan.js';
 
 // 插件版本，跟 package.json 同步；用来核对「正在运行的到底是哪一版」。
-export const BRIDGE_VERSION = '0.6.6';
+export const BRIDGE_VERSION = '0.6.10';
 
 const HOP_BY_HOP = new Set([
   'connection',
@@ -206,6 +206,17 @@ export function createLanServer(options) {
       return true;
     }
 
+    // 诊断：记录页面请求，确认手机到底有没有真的来取页面。
+    if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html') && logFile) {
+      try {
+        const busted = (req.url ?? '').includes('jjs=') ? ' (busted)' : '';
+        appendFileSync(logFile, new Date().toISOString()
+          + ' [request] ' + pathname + busted
+          + ' ua=' + String(req.headers['user-agent'] ?? '').slice(0, 60)
+          + ' cookie=' + (pairing.deviceFrom(req.headers) ? 'yes' : 'no')
+          + '\n');
+      } catch {}
+    }
     // 手机浏览器侧的报错回传：写进电脑上的 web-log.txt，方便排查。
     if (pathname === '/__phone/log' && req.method === 'GET') {
       const device = pairing.deviceFrom(req.headers);
@@ -371,6 +382,14 @@ export function createLanServer(options) {
 
     const type = String(headers['content-type'] ?? '');
     const injectable = req.method !== 'HEAD' && type.includes('text/html');
+
+    // 页面 HTML 必须每次重新校验：连接器升级后手机不能还拿着旧文档。
+    if (type.includes('text/html')) {
+      headers['cache-control'] = 'no-store, must-revalidate';
+      delete headers.etag;
+      delete headers['last-modified'];
+      delete headers.expires;
+    }
 
     if (!injectable) {
       res.writeHead(upstream.statusCode ?? 502, upstream.statusMessage, headers);

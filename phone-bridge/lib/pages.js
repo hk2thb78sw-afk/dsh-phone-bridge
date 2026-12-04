@@ -631,17 +631,21 @@ const MOBILE_SCRIPT = `
     const nodes = document.body ? document.body.getElementsByTagName('*') : [];
     for (const node of nodes) {
       if (node.children.length > 0) continue;
-      if ((node.textContent || '').includes(UNAVAILABLE)) return node;
+      if (!(node.textContent || '').includes(UNAVAILABLE)) continue;
+      // 只看真正可见的面板：切到别的 tab 后隐藏的内容不算。
+      const box = node.getBoundingClientRect();
+      if (box.width < 1 || box.height < 1) continue;
+      return node;
     }
     return undefined;
   };
 
   const pathInScope = (scope) => {
     const text = scope.innerText || '';
-    for (const line of text.split('\n')) {
+    for (const line of text.split(String.fromCharCode(10))) {
       const value = line.trim();
       if (value.length < 4 || value === UNAVAILABLE) continue;
-      if (!value.includes('/') && !value.includes('\\')) continue;
+      if (!value.includes('/') && !value.includes(String.fromCharCode(92))) continue;
       if (!/\.[A-Za-z0-9]{1,8}$/.test(value)) continue;
       return value;
     }
@@ -674,11 +678,11 @@ const MOBILE_SCRIPT = `
       scope = scope.parentElement;
     }
     if (!path) {
-      if (lastState !== 'nopath') {
+      // 读不到路径时不要删按钮：DSH 重渲染会让路径行短暂离开作用域。
+      if (!openButton && lastState !== 'nopath') {
         lastState = 'nopath';
         post('panel', 'marker without path', location.href, 0);
       }
-      removeButton();
       return;
     }
     if (lastState !== path) {
