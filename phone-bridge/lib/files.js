@@ -200,11 +200,40 @@ export class FileService {
     if (!this.enabled) throw fail(404, '文件浏览未启用');
     const raw = String(relPath ?? '').trim();
     if (raw.length === 0) throw fail(400, '缺少路径');
-    const normalized = raw.replace(/\\\\/g, '/').replace(/^\/+/, '');
+    const normalized = raw.replace(/[\\]/g, '/');
+    // 绝对路径：直接判断是否落在某个工作区里，再换算成相对路径。
+    if (/^[A-Za-z]:\//.test(normalized) || normalized.startsWith('//') || normalized.startsWith('/')) {
+      const lower = normalized.toLowerCase();
+      for (let index = 0; index < this.roots.length; index += 1) {
+        const root = this.roots[index];
+        const rootLower = root.real.replace(/[\\]/g, '/').toLowerCase();
+        if (lower !== rootLower && !lower.startsWith(rootLower + '/')) continue;
+        const sub = normalized.slice(rootLower.length).replace(/^\/+/, '');
+        let real;
+        try {
+          real = await realpath(resolve(root.real, sub));
+        } catch {
+          throw fail(404, '找不到这个文件');
+        }
+        if (real !== root.real && !real.startsWith(root.real + sep)) throw fail(403, '路径越界');
+        const info = await stat(real);
+        const isDir = info.isDirectory();
+        return {
+          ok: true,
+          path: this.toClientPath(real, index),
+          dir: isDir ? this.toClientPath(real, index) : this.toClientPath(resolve(real, '..'), index),
+          name: real.split(sep).pop() ?? '',
+          kind: isDir ? 'dir' : kindOf(real),
+          display: this.displayPath(real, index),
+        };
+      }
+      throw fail(404, '找不到这个文件');
+    }
+    const relativePath = normalized.replace(/^\/+/, '');
 
     for (let index = 0; index < this.roots.length; index += 1) {
       const root = this.roots[index];
-      const target = resolve(root.real, normalized);
+      const target = resolve(root.real, relativePath);
       if (target !== root.real && !target.startsWith(root.real + sep)) continue;
       let real;
       try {

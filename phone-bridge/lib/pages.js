@@ -632,6 +632,9 @@ const MOBILE_SCRIPT = `
     for (const node of nodes) {
       if (node.children.length > 0) continue;
       if (!(node.textContent || '').includes(UNAVAILABLE)) continue;
+      // 只认预览面板里的提示：聊天正文（markdown）里提到这句话不能算。
+      if (node.closest('[class*="markdown"]')) continue;
+      if (!node.closest('[class*="preview"], [class*="tabBody"], [class*="paneBody"]')) continue;
       // 只看真正可见的面板：切到别的 tab 后隐藏的内容不算。
       const box = node.getBoundingClientRect();
       if (box.width < 1 || box.height < 1) continue;
@@ -645,12 +648,19 @@ const MOBILE_SCRIPT = `
 
   const pathInScope = (scope) => {
     const text = scope.innerText || '';
-    for (const line of text.split(String.fromCharCode(10))) {
-      const value = line.trim();
-      if (value.length < 4 || value === UNAVAILABLE) continue;
+    const isPath = (value) => {
+      if (value.length < 4 || value === UNAVAILABLE) return false;
+      if (value.includes('://')) return false;
+      return /\.[A-Za-z0-9]{1,8}$/.test(value);
+    };
+    const lines = text.split(String.fromCharCode(10)).map((line) => line.trim());
+    // 先找带目录的完整路径，再退回单纯的文件名（根目录下的文件）。
+    for (const value of lines) {
       if (!value.includes('/') && !value.includes(String.fromCharCode(92))) continue;
-      if (!/\.[A-Za-z0-9]{1,8}$/.test(value)) continue;
-      return value;
+      if (isPath(value)) return value;
+    }
+    for (const value of lines) {
+      if (isPath(value)) return value;
     }
     return '';
   };
@@ -769,6 +779,7 @@ const MOBILE_SCRIPT = `
     openButton.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
+      post('click', 'bridge=' + (window.JJSBridge ? 'yes' : 'no') + ' path=' + path, location.href, 0);
       openFile(path);
     }, true);
     const host = marker.parentElement || marker.parentNode;
