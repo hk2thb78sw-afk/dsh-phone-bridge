@@ -585,7 +585,7 @@ const MOBILE_SCRIPT = `
     try {
       const params = new URLSearchParams({
         kind,
-        msg: String(msg ?? '').slice(0, 500),
+        msg: String(msg ?? '').slice(0, 2000),
         src: String(src ?? '').slice(0, 200),
         line: String(line ?? 0),
       });
@@ -689,6 +689,37 @@ const MOBILE_SCRIPT = `
     return undefined;
   };
 
+  // 一次性把 DOM 结构回传，便于分析标签页与面板的关系。
+  let dumpedFor = '';
+  const dumpDom = (marker, path) => {
+    if (dumpedFor === path) return;
+    dumpedFor = path;
+    try {
+      const tabs = Array.from(document.querySelectorAll('[role="tab"]')).slice(0, 6).map((tab) => ({
+        t: (tab.textContent || '').trim().slice(0, 30),
+        sel: tab.getAttribute('aria-selected'),
+        cls: (typeof tab.className === 'string' ? tab.className : '').slice(0, 50),
+      }));
+      const chain = [];
+      let node = marker;
+      for (let i = 0; i < 8 && node && node !== document.body; i += 1) {
+        const rect = node.getBoundingClientRect();
+        chain.push({
+          tag: node.tagName,
+          role: node.getAttribute && node.getAttribute('role'),
+          sel: node.getAttribute && node.getAttribute('aria-selected'),
+          cls: (typeof node.className === 'string' ? node.className : '').slice(0, 60),
+          y: Math.round(rect.top),
+          h: Math.round(rect.height),
+        });
+        node = node.parentElement;
+      }
+      post('dom', JSON.stringify({ path, tabs, chain }), location.href, 0);
+    } catch (error) {
+      post('dom', 'dump failed: ' + String(error), location.href, 0);
+    }
+  };
+
   const refresh = () => {
     // 便宜的预判：整页都没有这句提示时直接收起按钮。
     if (!document.body || !(document.body.textContent || '').includes(UNAVAILABLE)) {
@@ -719,6 +750,7 @@ const MOBILE_SCRIPT = `
       lastState = path;
       post('panel', 'path ' + path, location.href, 0);
     }
+    dumpDom(marker, path);
     const fileName = decodeURIComponent(path.split('/').pop() || '');
     const active = isFileTabActive(fileName);
     if (active === false) {

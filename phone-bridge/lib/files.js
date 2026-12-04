@@ -219,13 +219,14 @@ export class FileService {
       } catch {
         continue;
       }
-      if (!info.isFile()) continue;
+      if (!info.isFile() && !info.isDirectory()) continue;
+      const isDir = info.isDirectory();
       return {
         ok: true,
         path: this.toClientPath(real, index),
-        dir: this.toClientPath(resolve(real, '..'), index),
+        dir: isDir ? this.toClientPath(real, index) : this.toClientPath(resolve(real, '..'), index),
         name: real.split(sep).pop() ?? '',
-        kind: kindOf(real),
+        kind: isDir ? 'dir' : kindOf(real),
         display: this.displayPath(real, index),
       };
     }
